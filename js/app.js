@@ -1039,6 +1039,7 @@ function renderSignUp() {
     <form id="su"><label for="su-email">Email</label><input id="su-email" type="email" autocomplete="username" required>
     <label for="su-pw">Password (at least 8 characters)</label><input id="su-pw" type="password" autocomplete="new-password" minlength="8" required>
     <label for="su-pw2">Type the password again</label><input id="su-pw2" type="password" autocomplete="new-password" minlength="8" required>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="su-age" required> I am 18 or older</label>
     <div id="su-prog" hidden><label for="su-pick">Residency program (optional)</label><select id="su-pick"><option value="">I am not in a program / not listed</option></select>
       <p class="muted small">${esc(Program.NOTICE)} Faculty must approve you first.</p></div>
     <div id="su-cap"></div>
@@ -1053,6 +1054,7 @@ function renderSignUp() {
     e.preventDefault(); err.hidden = true;
     const email = document.getElementById('su-email').value.trim(), a = document.getElementById('su-pw').value, b = document.getElementById('su-pw2').value;
     if (a !== b) return fail('The two passwords do not match.');
+    if (!document.getElementById('su-age').checked) return fail('You must be 18 or older to create an account.');
     const need = Captcha.missing(cap); if (need) return fail(need);
     go.disabled = true;
     try {

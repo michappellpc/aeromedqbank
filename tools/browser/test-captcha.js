@@ -50,7 +50,10 @@ const STUB = `(function(){var n=0,w={};window.hcaptcha={render:function(el,o){va
     await c.close();
     console.log('Create an account');
     [c, p] = await open(); await p.goto(BASE); await p.waitForSelector('#si'); await p.evaluate(() => { const b2 = document.getElementById('si-new'); if (b2) b2.click(); else renderSignUp(); }); await p.waitForSelector('#su-cap .hc-stub');
-    await p.fill('#su-email', 'new@x'); await p.fill('#su-pw', 'long-pass-1'); await p.fill('#su-pw2', 'long-pass-1'); await p.click('#su-go'); await p.waitForTimeout(300);
+    await p.fill('#su-email', 'new@x'); await p.fill('#su-pw', 'long-pass-1'); await p.fill('#su-pw2', 'long-pass-1'); await p.check('#su-age'); await p.click('#su-go'); await p.waitForTimeout(300);
+    await p.uncheck('#su-age'); await p.click('#su-go'); await p.waitForTimeout(200);
+    ok('creating an account without confirming 18 or older is stopped', /18 or older/.test(await p.innerText('#su-err')) || await p.evaluate(() => !document.getElementById('su-age').validity.valid), await p.innerText('#su-err'));
+    await p.check('#su-age'); await p.click('#su-go'); await p.waitForTimeout(300);
     ok('creating an account without the check is stopped', /tick the "I am human" box/i.test(await p.innerText('#su-err')));
     await solve(p, '#su-cap'); await p.click('#su-go'); await p.waitForTimeout(600);
     ok('with it, the sign-up carries the answer', /^signup:tok-/.test(await last()), await last());
