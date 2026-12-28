@@ -61,6 +61,8 @@ If you skip this, **Add member** still approves the email, but you must create t
 2. Enter the email and a password. **Tick "Auto Confirm User".** Click **Create user**.
 3. Give each person their password privately. They can reset it later with **Forgot password** once step 6 is done.
 
+For a reviewer, faculty member or admin made this way, there is one more step: the account starts as a free member. In the app, open **Admin > Approved emails > Edit**, choose the role, press **Save**, and confirm that the person owns the address. (Your own first admin account does not need this.)
+
 (**Invite user** emails a link instead. Supabase's built-in email is limited to a few messages an hour, and may only reach your own team, so set up your own email service under **Authentication > Emails > SMTP settings** first if you use it.)
 
 ## 5. Sign-up settings
@@ -69,7 +71,7 @@ The app has its own switch: **Admin > Sign-up > "Let anyone create a free accoun
 
 In Supabase, for the switch to work:
 1. **Authentication** > **Sign In / Providers** > **Email**: keep "Allow new users to sign up" **on**.
-2. Decide on **Confirm email**. Turned **off**, new accounts work at once (simplest, and fine because open sign-up does not depend on owning an address). Turned **on**, people must click an emailed link first, which needs your own email service (Authentication > Emails > SMTP settings), because Supabase's built-in email only reaches your own team.
+2. Decide on **Confirm email**. Turned **off**, new accounts work at once, but nobody has proved they own the address, so the app asks you to check with the person before it gives such an account a staff role. Turned **on**, people must click an emailed link first, which needs your own email service (Authentication > Emails > SMTP settings), because Supabase's built-in email only reaches your own team.
 3. Set the minimum password length to 8 or more.
 
 Two safety rules are built into the database: someone who signs up on their own can never receive a role or plan from the approved list (so nobody can claim another person's pre-approval), and only accounts made by an admin through **Add member** get exactly what the list says.
