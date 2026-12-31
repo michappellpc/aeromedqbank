@@ -34,7 +34,7 @@ const Lessons = (() => {
       const col = `var(--cs${(k % 4) + 1})`;
       if (b.kind === 'bar') s.values.forEach((v, i) => {
         const x = m.l + gw * (i + 0.5) - (bw * S.length) / 2 + k * bw, yy = y(v), base = m.t + ph;
-        g += `<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${Math.max(0, base - yy).toFixed(1)}" rx="2" fill="${col}"/>`;
+        g += `<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${Math.max(0, base - yy).toFixed(1)}" fill="${col}"/>`;
         if (showVals) g += `<text x="${(x + (bw - 2) / 2).toFixed(1)}" y="${(yy - 5).toFixed(1)}" text-anchor="middle" class="lval">${fmt(v)}</text>`;
       });
       else {

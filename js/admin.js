@@ -46,7 +46,7 @@ const Admin = (() => {
     const d = document.createElement('div'), prev = document.activeElement; d.className = 'modal';
     d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="hy-h" style="max-width:640px;width:100%"><h2 id="hy-h" style="margin-top:0">Apply a high yield list</h2>
       <p class="muted">Paste what you got back for <b>Sort by high yield</b>: a list of <code>{ "id": "...", "highYield": true }</code>. Only the high yield mark of each ${esc(noun)} changes. Nothing is unpublished, archived or edited.</p>
-      <label for="hy-text">The list you got back</label><textarea id="hy-text" rows="8" style="font:12px/1.4 ui-monospace,Menlo,Consolas,monospace" placeholder='[{"id": "aem-altitude-001", "highYield": true}, ...]'></textarea>
+      <label for="hy-text">The list you got back</label><textarea id="hy-text" rows="8" style="font:13px/1.4 ui-monospace,Menlo,Consolas,monospace" placeholder='[{"id": "aem-altitude-001", "highYield": true}, ...]'></textarea>
       <p id="hy-sum" class="muted" aria-live="polite"></p><p class="notice" id="hy-err" role="alert" hidden></p>
       <div class="row"><button class="primary" id="hy-go" type="button" disabled>Apply</button><button id="hy-x" type="button">Cancel</button></div></div>`;
     const E = id => d.querySelector('#' + id), close = () => { d.remove(); document.removeEventListener('keydown', onKey, true); if (prev && document.body.contains(prev)) prev.focus(); };
@@ -86,7 +86,7 @@ const Admin = (() => {
     const d = document.createElement('div'), prev = document.activeElement; d.className = 'modal';
     d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="tp-h" style="max-width:640px;width:100%;max-height:92vh;overflow:auto"><h2 id="tp-h" style="margin-top:0">Apply a topic list</h2>
       <p class="muted">Paste what you got back for <b>Tidy topic names</b>: a list of <code>{ "id": "...", "topic": "..." }</code>. Only the topic of each ${esc(noun)} changes. Nothing is unpublished, archived or edited.</p>
-      <label for="tp-text">The list you got back</label><textarea id="tp-text" rows="8" style="font:12px/1.4 ui-monospace,Menlo,Consolas,monospace" placeholder='[{"id": "aem-altitude-001", "topic": "Hypoxia"}, ...]'></textarea>
+      <label for="tp-text">The list you got back</label><textarea id="tp-text" rows="8" style="font:13px/1.4 ui-monospace,Menlo,Consolas,monospace" placeholder='[{"id": "aem-altitude-001", "topic": "Hypoxia"}, ...]'></textarea>
       <div id="tp-sum" class="muted" aria-live="polite"></div><p class="notice" id="tp-err" role="alert" hidden></p>
       <div class="row"><button class="primary" id="tp-go" type="button" disabled>Apply</button><button id="tp-x" type="button">Cancel</button></div></div>`;
     const E = id => d.querySelector('#' + id), close = () => { d.remove(); document.removeEventListener('keydown', onKey, true); if (prev && document.body.contains(prev)) prev.focus(); };

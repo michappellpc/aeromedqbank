@@ -92,7 +92,7 @@ function explanationHtml(q, sel, verdict) {
     <h2 class="exph">Explanation</h2><p class="exptext" ${HlUI.attrs('q', q.id, 'expl')}>${esc(q.explanation)}</p>
     ${notes.length ? `<h2 class="exph">Answer choices</h2><ul class="optnotes">${notes.map(o => `<li class="${o.id === q.answer ? 'right' : ''}"><b>${esc(o.id)}.</b> <span ${HlUI.attrs('q', q.id, 'note-' + o.id)}>${esc(q.optionNotes[o.id])}</span></li>`).join('')}</ul>` : ''}
     ${relatedLesson(q)}${relatedCards(q)}
-    <p class="mkrow"><button type="button" data-mkcard="${esc(q.id)}" title="Turn this question into a flashcard of your own">&#9998; Make flashcard</button></p>
+    <p class="mkrow"><button type="button" data-mkcard="${esc(q.id)}" title="Turn this question into a flashcard of your own">Make flashcard</button></p>
     ${q.references && q.references.length ? `<p class="muted small refs">References: ${q.references.map(esc).join('; ')}</p>` : ''}${ObjPicker.show(q.objectives)}</div>`;
 }
 const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -151,9 +151,9 @@ const palette = () => (Store.data.settings.palette === 'olive' && Store.data.set
 function applyTheme() {
   const pal = palette();
   if (pal === 'navy') document.documentElement.setAttribute('data-palette', 'navy'); else document.documentElement.removeAttribute('data-palette');
-  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', pal === 'navy' ? '#0f2236' : '#2b3319');
   const t = Store.data.settings.theme;
   if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  const tc = document.querySelector('meta[name=theme-color]'), top = getComputedStyle(document.documentElement).getPropertyValue('--card').trim(); if (tc && top) tc.setAttribute('content', top);   // the browser bar matches the page header
 }
 
 // Boards and subjects are not sensitive, so they always come from the static manifest. Questions come from the
@@ -365,33 +365,32 @@ function focusAreas() {
 }
 
 // ---------- charts (plain SVG, no library) ----------
-const scoreColor = p => p >= 80 ? 'var(--good)' : p >= 60 ? 'var(--gold)' : 'var(--bad)';
-function ring(p, size = 132) {                       // score ring: the number is always printed in the middle, so color is never the only signal
-  const r = 52, C = 2 * Math.PI * r;
-  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 120 120" role="img" aria-label="Score ${p} percent"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/>
-    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${scoreColor(p)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C * p / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>
-    <text x="60" y="68" text-anchor="middle" class="ringtxt">${p}%</text></svg>`;
+function ring(p) {                                   // score scale from 0 to 100: a line up to the score, a pointer on it, and the number always printed
+  const x = v => +(12 + 2.96 * v).toFixed(1), ticks = Array.from({ length: 11 }, (_, i) => `M${x(i * 10)} 78V${i % 5 ? 72 : 66}`).join('');
+  return `<svg class="ring" width="320" height="100" viewBox="0 0 320 100" role="img" aria-label="Score ${p} percent"><path class="rtick" d="M12 78H308${ticks}"/><path class="rcrs" d="M12 78H${x(p)}"/><path class="rwpt" d="M${x(p)} 76l-7-13h14z"/>
+    <text x="${Math.min(200, Math.max(8, x(p) - 40))}" y="44" class="ringtxt">${p}%</text>${[0, 50, 100].map(v => `<text x="${x(v)}" y="96" text-anchor="${v ? v === 100 ? 'end' : 'middle' : 'start'}" class="rlab">${v}</text>`).join('')}</svg>`;
 }
 function trendChart(tests, what = 'test scores') {                          // last scores, oldest to newest
   return lineChart([{ name: 'Score', vals: tests.slice(0, 12).reverse().map(t => pct(t.correct, t.total)), cls: 'l1' }], what);
 }
-function lineChart(lines, what) {                                           // oldest to newest; vals may hold null (no data), which breaks the line. Each line has its own dash so color is never the only signal
+function lineChart(lines, what) {                                           // oldest to newest, names to the right of the last point; vals may hold null (no data), which breaks the line. Each line has its own dash so color is never the only signal
   const n = lines[0].vals.length;
   if (n < 2) return '';
-  const W = 640, H = 150, L = 52, R = 12, T = 16, B = 16, x = i => L + (W - L - R) * i / (n - 1), y = v => T + (H - T - B) * (1 - v / 100);
-  const STYLE = { l1: ['var(--link)', ''], l2: ['var(--gold)', '7 5'], all: ['var(--muted)', '2 6'] };
+  const small = matchMedia('(max-width: 600px)').matches;                     // a phone gets a narrower drawing, so its lettering stays readable
+  const W = small ? 358 : 640, H = 150, L = small ? 32 : 40, R = small ? 112 : 118, T = 16, B = 16, x = i => L + (W - L - R) * i / (n - 1), y = v => T + (H - T - B) * (1 - v / 100);
+  const STYLE = { l1: ['var(--link)', ''], l2: ['var(--warn)', '7 5'], all: ['var(--muted)', '2 6'] };
   const one = lines.length === 1, ends = [];
   const draw = (ln, k) => {
     const [stroke, dash] = STYLE[ln.cls || (k ? 'l2' : 'l1')], dsh = dash ? ` stroke-dasharray="${dash}"` : '';
     const runs = []; ln.vals.forEach((v, i) => { if (v === null || v === undefined) { runs.push(null); return; } if (!runs.length || runs[runs.length - 1] === null) runs.push([]); runs[runs.length - 1].push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`); });
     const lastI = ln.vals.reduce((a, v, i) => (v === null || v === undefined ? a : i), -1);
-    if (lastI >= 0) ends.push({ k, i: lastI, v: ln.vals[lastI], y: y(ln.vals[lastI]) - 9, name: ln.name });
+    if (lastI >= 0) ends.push({ k, i: lastI, v: ln.vals[lastI], y: y(ln.vals[lastI]) + 4, name: ln.name });
     return runs.filter(r => r && r.length > 1).map(r => `<polyline points="${r.join(' ')}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${dsh}/>`).join('')
       + ln.vals.map((v, i) => (v === null || v === undefined ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i === lastI ? 4.5 : 3}" fill="var(--card)" stroke="${stroke}" stroke-width="2"/>`)).join('');
   };
   const body = lines.map(draw).join('');
   ends.sort((a, b) => a.y - b.y); ends.forEach((e, j) => { if (j && e.y - ends[j - 1].y < 15) e.y = ends[j - 1].y + 15; e.y = Math.min(e.y, H - 3); });
-  const labels = ends.map(e => `<text x="${x(e.i).toFixed(1)}" y="${e.y.toFixed(1)}" text-anchor="end" class="axis lastv">${one ? '' : e.name + ' '}${e.v}%</text>`).join('');
+  const labels = ends.map(e => `<text x="${(x(e.i) + 12).toFixed(1)}" y="${e.y.toFixed(1)}" class="axis lastv">${one ? '' : e.name + ' '}${e.v}%</text>`).join('');
   const label = lines.map(ln => `${ln.name.toLowerCase()}: ${ln.vals.map(v => (v === null || v === undefined ? 'no data' : v + '%')).join(', ')}`).join('; ');
   return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Last ${n} ${what}, oldest to newest. ${label}">
     ${[0, 50, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid0"/><text x="${L - 5}" y="${y(v) + 4}" text-anchor="end" class="axis">${v}</text>`).join('')}
@@ -474,11 +473,11 @@ function dashboard() {
     + (missed ? ` You have ${missed} missed question${missed > 1 ? 's' : ''} to revisit.` : '');
   const headline = acc === null ? 'Start a test to build your performance profile.' : `${pct(c, c + w)}% correct across ${c + w} answers.` + (missed ? ` ${missed} missed question${missed > 1 ? 's' : ''} to revisit.` : '');
   $app.innerHTML = `
-  ${Mascot.scene(bank.config.coverImage)}
   ${bank.unreadReplies ? `<div class="card notice">You have <b>${bank.unreadReplies} new repl${bank.unreadReplies === 1 ? 'y' : 'ies'}</b> from the team. <a href="#/support">Open Support</a></div>` : ''}
   ${bank.program && bank.program.status === 'pending' ? `<div class="card notice">Waiting for faculty at <b>${esc(bank.program.name)}</b> to approve you. Until they do, they cannot see any of your progress. <a href="#/settings">Settings</a></div>` : ''}
   ${active ? `<div class="card continue"><div class="contbody"><b>Continue where you left off</b><span class="muted">${active.paused ? 'Paused. ' : ''}${esc(active.mode === 'timed' ? 'Timed' : 'Tutor')} test, question ${Math.min(active.idx + 1, active.qids.length)} of ${active.qids.length} (${Object.keys(active.answers).length} answered)</span><div class="bar" aria-hidden="true"><i style="width:${pct(Object.keys(active.answers).length, active.qids.length)}%"></i></div></div><a class="btn primary" href="#/test">Resume</a></div>` : ''}
   ${(Store.data.parked || []).length ? `<div class="card notice">You have ${(Store.data.parked || []).length} more unfinished quiz${(Store.data.parked || []).length === 1 ? '' : 'zes'} in <a href="#/history">Test history</a>.</div>` : ''}
+  ${Mascot.scene(bank.config.coverImage)}
   ${examCard(shown.length - used)}
   <div class="grid">
     <div class="card stat"><b>${shown.length}</b><span class="muted">Questions in bank</span></div>
@@ -694,17 +693,17 @@ function renderTest() {
     ${shown ? explanationHtml(q, sel, true) : ''}
     <div class="row actionbar">
       ${tutor && !shown ? `<button class="primary" id="submit" ${sel ? '' : 'disabled'}>Submit</button>` : ''}
-      <button id="prev" ${t.idx ? '' : 'disabled'}>← Prev</button>
-      <button id="next" ${t.idx < t.qids.length - 1 ? '' : 'disabled'}>Next →</button>
-      <button class="flagbtn ${st && st.flagged ? 'on' : ''}" id="flag">⚑ Flag</button>
-      <button id="fbk" title="Report a problem or suggest a change to this question">✎ Feedback</button>
-      <span style="flex:1"></span><button id="pause" type="button" title="Stop the clock and hide the question until you are ready">&#10074;&#10074; Pause</button><button class="danger" id="end">End test</button>
-    ${mascotOn() ? `<div id="coach" class="coach"><div id="coachm"></div><button id="ram" type="button" class="ramtog" aria-pressed="${!quizMascotOn()}" title="${quizMascotOn() ? 'Hide the ram while you take tests' : 'Show the ram again'}">${quizMascotOn() ? 'Hide ram' : 'Show ram'}</button></div>` : ''}
+      <button id="prev" ${t.idx ? '' : 'disabled'}>Prev</button>
+      <button id="next" ${t.idx < t.qids.length - 1 ? '' : 'disabled'}>Next</button>
+      <button class="flagbtn ${st && st.flagged ? 'on' : ''}" id="flag">Flag</button>
+      <button id="fbk" title="Report a problem or suggest a change to this question">Feedback</button>
+      <span style="flex:1"></span><button id="pause" type="button" title="Stop the clock and hide the question until you are ready">Pause</button><button class="danger" id="end">End test</button>
     </div>
     <details style="margin-top:12px"><summary>Notes</summary><textarea id="note" rows="3" placeholder="Your notes on this question">${esc(st ? st.note : '')}</textarea></details>
   </div></div>
   <aside class="card navcard" aria-label="Question navigator"><h2 class="navh">Questions</h2><div class="nav">${nav}</div>
-    <p class="muted small legend">${t.qids.filter(x => t.answers[x]).length} of ${t.qids.length} answered</p><div class="bar" aria-hidden="true"><i style="width:${Math.round(100 * t.qids.filter(x => t.answers[x]).length / t.qids.length)}%"></i></div>${wide ? toolsHtml.replace('class="marktools"', 'class="marktools sidetools"') : ''}</aside></div>
+    <p class="muted small legend">${t.qids.filter(x => t.answers[x]).length} of ${t.qids.length} answered</p><div class="bar" aria-hidden="true"><i style="width:${Math.round(100 * t.qids.filter(x => t.answers[x]).length / t.qids.length)}%"></i></div>${wide ? toolsHtml.replace('class="marktools"', 'class="marktools sidetools"') : ''}
+    ${mascotOn() ? `<div id="coach" class="coach"><div id="coachm"></div><button id="ram" type="button" class="ramtog" aria-pressed="${!quizMascotOn()}" title="${quizMascotOn() ? 'Hide the ram while you take tests' : 'Show the ram again'}">${quizMascotOn() ? 'Hide ram' : 'Show ram'}</button></div>` : ''}</aside></div>
   <div style="height:24px"></div>`;
   let streak = 0;   // answers right in a row, for his cheer
   if (shown && sel === q.answer) for (let i = t.idx; i >= 0 && t.revealed[t.qids[i]] && t.answers[t.qids[i]] === bank.byId[t.qids[i]].answer; i--) streak++;
@@ -751,7 +750,7 @@ function stemRange(el) {   // the selected text as character offsets inside the 
 function elapsed(t) { return t.paused ? t.elapsed : t.elapsed + (Date.now() - t.started) / 1000; }   // a paused test's clock is stopped
 function startTimer(t) {
   $timer.hidden = false;
-  const u = () => { const left = t.limit - elapsed(t); $timer.textContent = '⏱ ' + fmt(left); if (left <= 0) { clearInterval(tick); finish(); } };
+  const u = () => { const left = t.limit - elapsed(t); $timer.textContent = fmt(left); if (left <= 0) { clearInterval(tick); finish(); } };
   u(); tick = setInterval(u, 500);
 }
 // A paused test: the clock is stopped and the question is hidden (so a timed test cannot be studied while the time stands still).
@@ -877,7 +876,7 @@ function results(id) {
     <div class="stat"><b>${esc(r.mode)}</b><span class="muted">Mode</span></div>
     ${prevAvg !== null ? `<div class="stat"><b>${p - prevAvg >= 0 ? '+' : '−'}${Math.abs(p - prevAvg)}</b><span class="muted">Points vs your last ${prev.length} test${prev.length === 1 ? '' : 's'}</span></div>` : ''}
     ${groupTile(r)}</div></div></div>
-    <div class="card"><h3>By subject <span class="muted small">weakest first</span></h3><ul class="subjbars">${subj.map(([sname, o]) => { const v = pct(o.c, o.n); return `<li><div class="sbtop"><span>${esc(sname)}</span><span class="muted">${o.c}/${o.n} &middot; <b>${v}%</b></span></div><div class="bar sbar" aria-hidden="true"><i style="width:${v}%;background:${scoreColor(v)}"></i></div></li>`; }).join('')}</ul></div>
+    <div class="card"><h3>By subject <span class="muted small">weakest first</span></h3><ul class="subjbars">${subj.map(([sname, o]) => { const v = pct(o.c, o.n); return `<li><div class="sbtop"><span>${esc(sname)}</span><span class="muted">${o.c}/${o.n} &middot; <b>${v}%</b></span></div><div class="bar sbar" aria-hidden="true"><i style="width:${v}%"></i></div></li>`; }).join('')}</ul></div>
     <div class="row"><a class="btn primary" href="#/review/${r.id}">Review questions</a>${weak ? `<a class="btn" href="#/create/${encodeURIComponent(weak[0])}">Practice ${esc(weak[0])}</a>` : ''}<a class="btn" href="#/create">New test</a></div>`;
   if (mascotOn()) Mascot.mount(document.getElementById('res-mascot'), p >= 80 ? { pose: 'cheer', msg: 'Outstanding. That is board-ready work.' } : p >= 60 ? { pose: 'happy', msg: 'Solid work. Review the misses and go again.' } : { pose: 'sad', msg: 'Rough exercise. Review makes it stick, and I\'m with you for the next rep.' });
 }
@@ -893,7 +892,7 @@ function review(id) {
       ${q.options.map(o => `<div class="opt ${o.id === q.answer ? 'correct' : o.id === mine ? 'wrong' : ''}"><span class="k">${esc(o.id)}.</span><span class="txt"><span ${HlUI.attrs('q', qid, 'opt-' + o.id)}>${esc(o.text)}</span></span>${pickBadge(qid, o.id)}</div>`).join('')}
       ${imgTag(q)}
       ${explanationHtml(q, mine, false)}
-      <div class="row" style="margin-top:10px"><button data-fb="${esc(qid)}" title="Report a problem or suggest a change to this question">✎ Feedback</button></div></div>`;
+      <div class="row" style="margin-top:10px"><button data-fb="${esc(qid)}" title="Report a problem or suggest a change to this question">Feedback</button></div></div>`;
   }).join('');
   bindZoom();
   $app.querySelectorAll('[data-fb]').forEach(b => b.onclick = () => feedbackDialog(bank.byId[b.dataset.fb]));
@@ -908,7 +907,7 @@ function historyPage() {
     <td>${k === 0 && Store.data.active ? `<a class="btn primary" href="#/test" aria-label="Resume the ${t.paused ? 'paused' : 'unfinished'} quiz">Resume</a>` : `<button type="button" class="primary" data-resume="${esc(t.id)}" aria-label="Resume this unfinished quiz">Resume</button>`} <button type="button" data-drop="${esc(t.id)}" aria-label="Discard this unfinished quiz">Discard</button></td></tr>`;
   const rows = unfinished.map(uRow).join('') + T.map((r, i) =>
     `<tr><td>Quiz ${T.length - i}</td><td>${new Date(r.date).toLocaleString()}</td><td>${r.mode}</td><td>${r.correct}/${r.total} (${pct(r.correct, r.total)}%)</td><td>${fmt(r.seconds)}</td><td><a href="#/results/${r.id}" aria-label="View Quiz ${T.length - i}">View</a> <button type="button" data-repeat="${esc(r.id)}" aria-label="Repeat Quiz ${T.length - i}">Repeat</button></td></tr>`).join('');
-  $app.innerHTML = `<div class="card"><h2>Test history</h2>${rows ? `<table><thead><tr><th>Quiz</th><th>Date</th><th>Mode</th><th>Score</th><th>Time</th><th><span class="sr">Details</span></th></tr></thead><tbody>${rows}</tbody></table>${unfinished.length ? '<p class="muted small">Unfinished quizzes count here once you finish them.</p>' : ''}` : '<p class="muted">No completed tests yet.</p>'}</div>`;
+  $app.innerHTML = `<div class="card"><h2>Test history</h2>${rows ? `<div class="scroll" role="region" tabindex="0" aria-label="Test history table"><table class="histtable"><thead><tr><th>Quiz</th><th>Date</th><th>Mode</th><th>Score</th><th>Time</th><th><span class="sr">Details</span></th></tr></thead><tbody>${rows}</tbody></table></div>${unfinished.length ? '<p class="muted small">Unfinished quizzes count here once you finish them.</p>' : ''}` : '<p class="muted">No completed tests yet.</p>'}</div>`;
   $app.querySelectorAll('[data-resume]').forEach(b => b.onclick = () => resumeUnfinished(b.dataset.resume));
   $app.querySelectorAll('[data-repeat]').forEach(b => b.onclick = () => repeatTest(b.dataset.repeat));
   $app.querySelectorAll('[data-drop]').forEach(b => b.onclick = async () => {
@@ -999,10 +998,11 @@ function settings() {
 // ---------- accounts ----------
 function lockUI(on) { document.body.classList.toggle('locked', on); if (on) { $timer.hidden = true; clearInterval(tick); Mascot.stop(); } }
 
+const signinArt = () => `<div class="signin-art">${Mascot.chart}</div>`;     // a strip of the chart drawing across the top of the panel
 function renderSignIn(note = '') {
   pageTitle('Sign in');
   ready = false; lockUI(true);
-  $app.innerHTML = `<div class="card signin"><div class="signin-brand"><img class="logo" src="icons/logo.svg" alt="" width="44" height="44"><span class="wordmark big">AeroMed<b>QBank</b></span></div><h2>Sign in</h2>${note ? `<p class="notice">${esc(note)}</p>` : ''}
+  $app.innerHTML = `<div class="card signin">${signinArt()}<div class="signin-brand"><img class="logo" src="icons/logo.svg" alt="" width="44" height="44"><span class="wordmark big">AeroMed<b>QBank</b></span></div><h2>Sign in</h2>${note ? `<p class="notice">${esc(note)}</p>` : ''}
     <form id="si"><label for="si-email">Email</label><input id="si-email" type="email" autocomplete="username" required>
     <label for="si-pw">Password</label><input id="si-pw" type="password" autocomplete="current-password" required>
     <div id="si-cap"></div>
@@ -1035,7 +1035,7 @@ function renderSignIn(note = '') {
 function renderSignUp() {
   pageTitle('Create an account');
   ready = false; lockUI(true);
-  $app.innerHTML = `<div class="card signin"><div class="signin-brand"><img class="logo" src="icons/logo.svg" alt="" width="44" height="44"><span class="wordmark big">AeroMed<b>QBank</b></span></div><h2>Create a free account</h2>
+  $app.innerHTML = `<div class="card signin">${signinArt()}<div class="signin-brand"><img class="logo" src="icons/logo.svg" alt="" width="44" height="44"><span class="wordmark big">AeroMed<b>QBank</b></span></div><h2>Create a free account</h2>
     <form id="su"><label for="su-email">Email</label><input id="su-email" type="email" autocomplete="username" required>
     <label for="su-pw">Password (at least 8 characters)</label><input id="su-pw" type="password" autocomplete="new-password" minlength="8" required>
     <label for="su-pw2">Type the password again</label><input id="su-pw2" type="password" autocomplete="new-password" minlength="8" required>
@@ -1060,7 +1060,7 @@ function renderSignUp() {
     try {
       const r = await Cloud.signUp(email, a, (document.getElementById('su-pick') || {}).value || '', cap.token()); cap.reset();
       if (r.signedIn) return await startSession();
-      $app.innerHTML = '<div class="card signin"><h2>Check your email</h2><p>We sent a link to confirm your address. Open it, then come back and sign in.</p><div class="row"><button class="primary" id="su-ok">Go to sign in</button></div></div>';
+      $app.innerHTML = '<div class="card signin">' + signinArt() + '<h2>Check your email</h2><p>We sent a link to confirm your address. Open it, then come back and sign in.</p><div class="row"><button class="primary" id="su-ok">Go to sign in</button></div></div>';
       document.getElementById('su-ok').onclick = () => renderSignIn();
     } catch (x) { cap.reset(); fail(x.message); }
   };
@@ -1069,7 +1069,7 @@ function renderSignUp() {
 function renderSetPassword(kind) {
   pageTitle('Choose a password');
   ready = false; lockUI(true);
-  $app.innerHTML = `<div class="card signin"><h2>${kind === 'invite' || kind === 'temp' ? 'Welcome. Choose your own password' : 'Choose a new password'}</h2>${kind === 'temp' ? '<p class="muted">You signed in with a temporary password. Choose one only you know.</p>' : ''}
+  $app.innerHTML = `<div class="card signin">${signinArt()}<h2>${kind === 'invite' || kind === 'temp' ? 'Welcome. Choose your own password' : 'Choose a new password'}</h2>${kind === 'temp' ? '<p class="muted">You signed in with a temporary password. Choose one only you know.</p>' : ''}
     <form id="sp"><label for="sp-1">New password (at least 8 characters)</label><input id="sp-1" type="password" autocomplete="new-password" minlength="8" required>
     <label for="sp-2">Type it again</label><input id="sp-2" type="password" autocomplete="new-password" minlength="8" required>
     <p class="notice" id="sp-err" hidden></p><div class="row"><button class="primary" type="submit" id="sp-go">Save password</button></div></form></div>`;
@@ -1085,7 +1085,7 @@ function renderSetPassword(kind) {
 function renderBlocked(email) {
   pageTitle('Account not active');
   ready = false; lockUI(true);
-  $app.innerHTML = `<div class="card signin"><h2>Account not active yet</h2>
+  $app.innerHTML = `<div class="card signin">${signinArt()}<h2>Account not active yet</h2>
     <p>You are signed in as <b>${esc(email)}</b>, but this email has not been approved for access.</p>
     <p class="muted">Ask your program lead to add it to the approved list, then choose Check again.</p>
     <div class="row"><button class="primary" id="again">Check again</button><button id="bo">Sign out</button></div></div>`;

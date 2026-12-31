@@ -4,8 +4,9 @@
 try {
   var ses = JSON.parse(localStorage.getItem('qbank.session') || 'null'), key = ses && ses.uid ? 'qbank.v1.' + ses.uid : 'qbank.v1';   // the app keeps each member's data under their own key
   var s = (JSON.parse(localStorage.getItem(key)) || {}).settings || {}, root = document.documentElement;
-  if (s.palette === 'olive' && s.paletteChosen) { root.removeAttribute('data-palette'); var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', '#2b3319'); }
+  if (s.palette === 'olive' && s.paletteChosen) root.removeAttribute('data-palette');
   if (s.theme === 'light' || s.theme === 'dark') root.setAttribute('data-theme', s.theme);
+  var tc = document.querySelector('meta[name=theme-color]'), top = getComputedStyle(root).getPropertyValue('--card').trim(); if (tc && top) tc.setAttribute('content', top);   // the browser bar matches the page header
 } catch (e) {}
 fetch('data/config.json').then(function (r) { return r.json(); }).then(function (c) {
   if (c.contactEmail && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.contactEmail)) {

@@ -198,7 +198,7 @@
       <p class="muted small">A bigger message lets the chat work on more at once and uses more of your usage. It has to write every changed item back in full, so if its reply stops partway, pick a smaller number.</p>
       <label for="hf-note">Your note to the chat (optional): how you like things done</label><textarea id="hf-note" rows="3" placeholder="e.g. Keep my explanations short. Use ABPM wording. Do not change the references."></textarea>
       ${o.stats ? '<label class="chk"><input type="checkbox" id="hf-stats" checked> Include how each has been performing</label>' : ''}
-      <label for="hf-prev">The message (you can read it before you copy)</label><textarea id="hf-prev" rows="9" readonly style="font:12px/1.4 ui-monospace,Menlo,Consolas,monospace"></textarea>
+      <label for="hf-prev">The message (you can read it before you copy)</label><textarea id="hf-prev" rows="9" readonly style="font:13px/1.4 ui-monospace,Menlo,Consolas,monospace"></textarea>
       <p class="muted small" id="hf-size" aria-live="polite"></p>
       <div class="row"><button class="primary" id="hf-copy" type="button">Copy to clipboard</button><button id="hf-dl" type="button">Download as a file</button><button id="hf-x" type="button">Close</button></div>
       <p class="muted small">Then paste it into your chat. When it replies, copy its JSON and ${o.importHash && !(typeof Admin !== 'undefined' && Admin.role() === 'reviewer') ? `<a href="${o.importHash}" id="hf-imp">bring it back with Import from a chat</a>` : 'use it to update the items'}. Everything comes back as a draft for you to review.</p></div>`;
