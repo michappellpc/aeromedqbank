@@ -200,7 +200,7 @@ On desktop every link sits in the top bar. On phones the bottom bar keeps Dashbo
 
 ## Results and dashboard charts
 
-The Results screen shows a score ring (the number is printed inside, so color is never the only signal), time, mode and the change against your previous tests, then a bar for each subject with the weakest first. A button starts a practice test on the weakest subject. The dashboard has a "Continue where you left off" card for an unfinished test and a Recent scores line chart once you have two finished tests. The charts are plain SVG with a text label for screen readers; there is no chart library and no database change.
+The Results screen shows the score on a 0 to 100 scale (the number is always printed, so color is never the only signal), time, mode and the change against your previous tests, then a bar for each subject with the weakest first. A button starts a practice test on the weakest subject. The dashboard has a "Continue where you left off" card for an unfinished test and a Recent scores line chart once you have two finished tests. The charts are plain SVG with a text label for screen readers; there is no chart library and no database change.
 
 ## The New Test screen
 
