@@ -7,6 +7,7 @@ npm i playwright axe-core        # once, anywhere on the module path
 node tools/browser/mock-supabase.js &
 node tools/browser/serve.js &
 node tools/browser/test-viewas.js
+node tools/browser/test-owner.js         # the owner check before a self-registered account gets a staff role
 node tools/browser/test-reviewer.js      # restart mock-supabase.js first: it keeps the proposals in memory
 ```
 

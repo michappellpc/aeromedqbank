@@ -15,7 +15,8 @@ declare -A U=( [admin]=00000000-0000-0000-0000-00000000000a [a]=00000000-0000-00
                [rev]=00000000-0000-0000-0000-0000000000f6 )
 P -d $DB >/dev/null <<SQL
 insert into allowed_emails (email, role, plan) values ('admin@x','admin','pro'), ('a@x','member','pro'), ('b@x','member','pro'), ('d@x','member','free'), ('e@x','member','pro'), ('rev@x','reviewer','pro');
-insert into auth.users (id, email) values ('${U[admin]}','Admin@X'), ('${U[a]}','a@x'), ('${U[b]}','b@x'), ('${U[c]}','c@x'), ('${U[d]}','d@x'), ('${U[e]}','e@x'), ('${U[rev]}','rev@x');
+insert into auth.users (id, email) values ('${U[admin]}','Admin@X'), ('${U[a]}','a@x'), ('${U[b]}','b@x'), ('${U[c]}','c@x'), ('${U[d]}','d@x'), ('${U[e]}','e@x');
+insert into auth.users (id, email, raw_app_meta_data) values ('${U[rev]}','rev@x','{"invited":"true"}');   -- made through Add member, as staff are
 insert into questions (id, boards, subject, stem, options, answer, explanation, tier) values
   ('q-free','{aem}','S','stem','[{"id":"A","text":"x"}]','A','why','free'), ('q-pro','{om}','S','stem','[{"id":"A","text":"x"}]','A','why','pro');
 delete from allowed_emails where email = 'e@x';   -- e was approved, then removed
@@ -83,8 +84,8 @@ SQL
 )"
 
 echo "Progress is private"
-as a "insert into attempts (question_id, ok, client_id, at) values ('q-free', true,  'a1', now() - interval '3 hours'), ('q-free', false, 'a2', now() - interval '2 hours'), ('q-pro', true, 'a3', now() - interval '1 hour'); commit;" >/dev/null
-as b "insert into attempts (question_id, ok, client_id) values ('q-free', true, 'b1'); commit;" >/dev/null
+as a "insert into attempts (question_id, ok, client_id, at, chosen) values ('q-free', true,  'a1', now() - interval '3 hours', 'A'), ('q-free', false, 'a2', now() - interval '2 hours', 'B'), ('q-pro', true, 'a3', now() - interval '1 hour', 'A'); commit;" >/dev/null
+as b "insert into attempts (question_id, ok, client_id, chosen) values ('q-free', true, 'b1', 'A'); commit;" >/dev/null
 eq  "member sees their own attempts"             "4" "$(as a "select count(*) from attempts;")"
 eq  "another member sees only theirs"            "1" "$(as b "select count(*) from attempts;")"
 eq  "unlisted person sees no attempts"           "0" "$(as c "select count(*) from attempts;")"
@@ -282,7 +283,8 @@ eq  "anonymous visitors cannot call it"              "yes" "$(as anon "select * 
 echo; echo "Programs and faculty"
 root "insert into programs (id, name) values ('prog-one','Program One'), ('prog-two','Program Two');
   insert into allowed_emails (email, role, plan, program_id) values ('fac@site.com','faculty','pro','prog-one'), ('fac2@site.com','faculty','pro','prog-two'), ('res1@site.com','member','pro','prog-one'), ('res2@site.com','member','pro','prog-two');
-  insert into auth.users (id, email) values ('00000000-0000-0000-0002-000000000001','fac@site.com'), ('00000000-0000-0000-0002-000000000002','fac2@site.com'), ('00000000-0000-0000-0002-000000000003','res1@site.com'), ('00000000-0000-0000-0002-000000000004','res2@site.com');
+  insert into auth.users (id, email, raw_app_meta_data) values ('00000000-0000-0000-0002-000000000001','fac@site.com','{\"invited\":\"true\"}'), ('00000000-0000-0000-0002-000000000002','fac2@site.com','{\"invited\":\"true\"}');
+  insert into auth.users (id, email) values ('00000000-0000-0000-0002-000000000003','res1@site.com'), ('00000000-0000-0000-0002-000000000004','res2@site.com');
   insert into attempts (user_id, question_id, ok, client_id) values ('00000000-0000-0000-0002-000000000003','q-free',true,'f1'), ('00000000-0000-0000-0002-000000000003','q-pro',false,'f2'), ('00000000-0000-0000-0002-000000000004','q-free',true,'f3');" >/dev/null
 as admin "select set_signup_open(true); commit;" >/dev/null
 root "insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0002-000000000005','res3@site.com','{\"program_id\":\"prog-one\"}'), ('00000000-0000-0000-0002-000000000006','res4@site.com','{\"program_id\":\"nope\"}');" >/dev/null
@@ -398,7 +400,7 @@ eq  "only an admin can manage programs"                 "yes" "$(as a "insert in
 eq  "an admin can add a program"                        "prog-three" "$(as admin "insert into programs (id, name) values ('prog-three','Program Three') returning id;")"
 eq  "the admin summary shows program and status"        "prog-one,approved" "$(as admin "select program_id||','||program_status from admin_member_summary() where email='res1@site.com';")"
 echo; echo "Answer choices picked"
-root "update attempts set chosen = case when client_id in ('p1','p2','p3','p4','p5','p6','p7','p8') then 'A' when client_id in ('p9','p10') then 'B' else 'C' end where question_id = 'q-free' and client_id like 'p%' and client_id <> 'p9b';
+root "update attempts set chosen = null where question_id = 'q-free' and client_id not like 'p%'; update attempts set chosen = case when client_id in ('p1','p2','p3','p4','p5','p6','p7','p8') then 'A' when client_id in ('p9','p10') then 'B' else 'C' end where question_id = 'q-free' and client_id like 'p%' and client_id <> 'p9b';
   update attempts set chosen = 'A' where client_id = 'p9b';
   insert into questions (id, boards, subject, stem, options, answer, explanation, tier, status) values ('q-opt','{aem}','S','opt stem','[{\"id\":\"A\",\"text\":\"x\"},{\"id\":\"B\",\"text\":\"y\"}]','A','why','free','reviewed');
   insert into attempts (user_id, question_id, ok, client_id, chosen) select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'q-opt', g <= 6, 'o' || g, case when g <= 6 then 'A' else 'B' end from generate_series(1, 12) g;" >/dev/null
@@ -570,7 +572,8 @@ echo; echo "Program insights"
 IF=00000000-0000-0000-0003-000000000009; I1=00000000-0000-0000-0003-000000000001; I2=00000000-0000-0000-0003-000000000002; I3=00000000-0000-0000-0003-000000000003; I4=00000000-0000-0000-0003-000000000004
 root "insert into programs (id, name) values ('prog-ins','Insight Program');
   insert into allowed_emails (email, role, plan, program_id) values ('fi@site.com','faculty','pro','prog-ins'), ('i1@site.com','member','pro','prog-ins'), ('i2@site.com','member','pro','prog-ins'), ('i3@site.com','member','pro','prog-ins');
-  insert into auth.users (id, email) values ('$IF','fi@site.com'), ('$I1','i1@site.com'), ('$I2','i2@site.com'), ('$I3','i3@site.com');
+  insert into auth.users (id, email, raw_app_meta_data) values ('$IF','fi@site.com','{\"invited\":\"true\"}');
+  insert into auth.users (id, email) values ('$I1','i1@site.com'), ('$I2','i2@site.com'), ('$I3','i3@site.com');
   insert into questions (id, boards, subject, topic, stem, options, answer, explanation, tier, status) values
     ('qi-1','{aem}','S','Hypoxia','Which is the first sign of hypoxia at altitude?','[{\"id\":\"A\",\"text\":\"x\"},{\"id\":\"B\",\"text\":\"y\"}]','A','why','free','reviewed'),
     ('qi-2','{aem}','S','Hearing','Hearing stem','[{\"id\":\"A\",\"text\":\"x\"},{\"id\":\"B\",\"text\":\"y\"}]','A','why','free','reviewed'),
@@ -862,5 +865,32 @@ root "insert into tests (id, user_id, taken_at, mode, qids, answers, correct, to
 has "a person cannot save more than 300 tests in a day"       "too many tests today" "$(as a "insert into tests (id, taken_at, mode, qids, answers, correct, total, seconds) values ('h-tv-x', now(), 'tutor', '{q-free}', '{}', 1, 1, 5);")"
 root "delete from tests where id like 'h-tv-%';" >/dev/null
 eq  "the upload tool (no signed-in user) is not capped"       "t" "$(root "select count(*) >= 0 from attempts")"
+
+echo; echo "Unproven accounts and self-reported scores"
+root "update app_settings set value='true' where key='open_signup'; insert into auth.users (id, email) values ('00000000-0000-0000-0005-000000000001','director@x');" >/dev/null
+eq  "a self-registered account is marked as unproven"          "member,true" "$(root "select role||','||self_signup from profiles where email='director@x'")"
+has "an admin cannot make it staff without confirming the owner" "registered by the person themselves" "$(as admin "insert into allowed_emails (email, role, plan) values ('director@x','admin','pro') on conflict (email) do update set role = excluded.role, plan = excluded.plan;")"
+has "nor by editing the row"                                   "registered by the person themselves" "$(as admin "update allowed_emails set role = 'reviewer' where email = 'director@x';")"
+has "nor through the member-admin function's key"              "registered by the person themselves" "$(root "set role service_role; insert into allowed_emails (email, role, plan) values ('director@x','admin','pro') on conflict (email) do update set role = excluded.role;")"
+eq  "a paid plan needs no confirmation"                        "member,pro" "$(as admin "update allowed_emails set plan = 'pro' where email = 'director@x'; select role||','||plan from profiles where email='director@x';")"
+has "a member cannot confirm an account"                       "admins only" "$(as a "select confirm_account_owner('director@x');")"
+has "a reviewer cannot confirm an account"                     "admins only" "$(as rev "select confirm_account_owner('director@x');")"
+has "a signed-out visitor cannot confirm an account"           "permission denied" "$(as anon "select confirm_account_owner('director@x');")"
+has "a member cannot clear the mark on their own profile"      "permission denied" "$(as a "update profiles set self_signup = false where id = auth.uid();")"
+eq  "once confirmed, the role can be given"                    "reviewer,false" "$(as admin "select confirm_account_owner('Director@X'); update allowed_emails set role = 'reviewer' where email = 'director@x'; select role||','||self_signup from profiles where email='director@x';" | tail -1)"
+eq  "an account made through Add member is not marked"         "false" "$(root "select self_signup from profiles where email='rev@x'" | sed 's/^f$/false/')"
+root "update app_settings set value='false' where key='open_signup'; insert into allowed_emails (email, role, plan) values ('waiting@x','admin','pro'); insert into auth.users (id, email) values ('00000000-0000-0000-0005-000000000002','waiting@x');" >/dev/null
+eq  "with sign-up closed, registering a pre-approved staff email gives no staff role" "member,free,true" "$(root "select role||','||plan||','||self_signup from profiles where email='waiting@x'")"
+eq  "a wrong choice sent as right is marked wrong"             "f" "$(as a "insert into attempts (question_id, ok, client_id, chosen) values ('q-free', true, 'g1', 'B'); select ok from attempts where client_id='g1';")"
+eq  "a right choice sent as wrong is marked right"             "t" "$(as a "insert into attempts (question_id, ok, client_id, chosen) values ('q-free', false, 'g2', 'A'); select ok from attempts where client_id='g2';")"
+eq  "right with no choice is marked wrong"                     "f" "$(as a "insert into attempts (question_id, ok, client_id) values ('q-free', true, 'g3'); select ok from attempts where client_id='g3';")"
+root "insert into questions (id, boards, subject, stem, options, answer, explanation, tier, status, bank) values ('sk-grade','{aem}','S','stem','[{\"id\":\"A\",\"text\":\"x\"}]','A','why','free','reviewed','skills');" >/dev/null
+eq  "skills answers are marked the same way"                   "f" "$(as a "insert into skill_attempts (question_id, ok, client_id, chosen) values ('sk-grade', true, 'g4', 'Z'); select ok from skill_attempts where client_id='g4';")"
+has "back-dated answers still count toward the daily cap"      "too many answers today" "$(as a "insert into attempts (question_id, ok, client_id, chosen, at) select 'q-free', true, 'g5-'||g, 'A', now() - interval '3 days' from generate_series(1,4001) g;")"
+has "nor can the arrival time be faked"                        "too many answers today" "$(as a "insert into attempts (question_id, ok, client_id, chosen, received_at) select 'q-free', true, 'g6-'||g, 'A', now() - interval '3 days' from generate_series(1,4001) g;")"
+has "back-dated tests still count toward the daily cap"        "too many tests today" "$(as a "insert into tests (id, taken_at, mode, qids, answers, correct, total, seconds) select 'g7-'||g, now() - interval '9 days', 'tutor', '{q-free}', '{}', 1, 1, 5 from generate_series(1,301) g;")"
+eq  "a member cannot move a saved test out of the count"       "t" "$(as a "insert into tests (id, taken_at, mode, qids, answers, correct, total, seconds) values ('g8', now(), 'tutor', '{q-free}', '{}', 1, 1, 5); update tests set received_at = now() - interval '9 days' where id = 'g8'; select received_at > now() - interval '1 hour' from tests where id = 'g8';")"
+P -d $DB -f "$HERE/../migrations/20261227000000_owner_check_and_grading.sql" >/dev/null 2>&1 && P -d $DB -f "$HERE/../schema.sql" >/dev/null 2>&1 && ok "the migration and the schema can both be run again" || bad "the migration and the schema can both be run again" "no error" "error"
+eq  "running them again does not lose the marks"               "true" "$(root "select self_signup::text from profiles where email='waiting@x'")"
 
 echo; echo "$PASS passed, $FAIL failed"; [[ $FAIL -eq 0 ]]

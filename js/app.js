@@ -1169,6 +1169,13 @@ async function signOut() {
 
 // Time periods for the Overview's recent activity (hours; 0 is all time). The database answers all of them in one call.
 const RECENT_WINDOWS = [[24, 'Last 24 hours'], [48, 'Last 48 hours'], [72, 'Last 3 days'], [168, 'Last week'], [336, 'Last 2 weeks'], [720, 'Last 30 days'], [2160, 'Last 90 days'], [0, 'All time']];
+// Accounts people registered themselves: nobody has checked that the address is theirs, so the database refuses them a staff role until an admin confirms it.
+let selfSigned = new Set();
+async function ownerOk(email, role) {
+  if (role === 'member' || !selfSigned.has(email)) return true;
+  if (!(await ask(`Someone registered the account for ${email} themselves, and the app cannot tell whether they own that address. Ask the person directly if they made it. If they did not, cancel, choose Edit then Delete account, and add them again. Give this account the ${role} role?`, 'I checked, it is theirs'))) return false;
+  await Cloud.rest('rpc/confirm_account_owner', { method: 'POST', body: { p_email: email } }); selfSigned.delete(email); return true;
+}
 async function adminPage() {
   pageTitle('Admin');
   if (profile && profile.role === 'admin' && ViewAs.role() === 'reviewer') return (location.hash = '#/admin/questions');       // the reviewer view has no Overview
@@ -1177,6 +1184,7 @@ async function adminPage() {
   try {
     const [mem, qs, allowed, signupOn, peerMin] = await Promise.all([Cloud.rpc('admin_member_summary'), Cloud.rpc('admin_question_stats'), Cloud.rest('allowed_emails?select=*&order=email.asc'), Cloud.signupOpen(), Cloud.peerMin().catch(() => 10)]);
     const programs = await Cloud.adminPrograms().catch(() => []);
+    selfSigned = new Set((await Cloud.rest('profiles?select=email&self_signup=is.true').catch(() => []) || []).map(p => p.email.toLowerCase()));      // empty on a database without the column
     const memBy = Object.fromEntries(mem.map(m => [m.email, m]));
     const progName = id => ((programs.find(p => p.id === id) || {}).name || id || '');
     const progCell = (id, status) => (id ? `${esc(progName(id))}${status === 'pending' ? ' <span class="tag draft">pending</span>' : ''}` : '<span class="muted">-</span>');
@@ -1244,6 +1252,7 @@ async function adminPage() {
       const until = plan === 'pro' ? (document.getElementById('ae-until').value || null) : null, fullName = document.getElementById('ae-name').value.trim().replace(/\s+/g, ' ') || null;
       if (role === 'faculty' && !program_id) return say('Faculty need a program. Add one under Residency programs first, then choose it here.');
       try {
+        if (!(await ownerOk(email, role))) return;
         try {
           const r = await Cloud.manageMember('create', { email, role, plan, note, program_id });
           if (until || fullName) { try { await upsert({ email, role, plan, note, ...(program_id ? { program_id } : {}), ...(until ? { pro_until: until } : {}), ...(fullName ? { full_name: fullName } : {}) }); } catch (y) { toast('The account was created, but the end date or name could not be saved: ' + (y.message || 'try Edit')); } }
@@ -1322,7 +1331,7 @@ function quickMembership(r, say) {
       const until = k === 'date' ? (d.querySelector('#qm-date').value || null) : k === '0' ? null : plus(+k);
       if (until || r.pro_until) row.pro_until = until;
     }
-    try { await Cloud.rest('allowed_emails?on_conflict=email', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: [row] }); close(); toast(k === 'free' ? 'Now free.' : 'Pro saved.'); adminPage(); }
+    try { if (!(await ownerOk(row.email, row.role))) return; await Cloud.rest('allowed_emails?on_conflict=email', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: [row] }); close(); toast(k === 'free' ? 'Now free.' : 'Pro saved.'); adminPage(); }
     catch (x) { close(); say(x.offline ? 'No connection.' : 'Could not save: ' + x.message); }
   });
 }
@@ -1351,7 +1360,7 @@ function editMember(r, say, programs = [], member = null) {
     if (until || r.pro_until) row.pro_until = until;                 // only sent when set or being cleared, so an older database is not troubled
     if (d.querySelector('#ed-prog')) row.program_id = d.querySelector('#ed-prog').value || null;
     if (row.role === 'faculty' && !row.program_id) { close(); return say('Faculty need a program. Edit again and choose one.'); }
-    try { await Cloud.rest('allowed_emails?on_conflict=email', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: [row] }); close(); toast('Saved.'); adminPage(); }
+    try { if (!(await ownerOk(row.email, row.role))) return; await Cloud.rest('allowed_emails?on_conflict=email', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: [row] }); close(); toast('Saved.'); adminPage(); }
     catch (x) { close(); say(x.offline ? 'No connection.' : 'Could not save: ' + x.message); }
   };
   d.querySelector('#ed-del').onclick = async () => {
